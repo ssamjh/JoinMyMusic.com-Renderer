@@ -11,6 +11,9 @@ VIDEO_BITRATE="${VIDEO_BITRATE:-2500k}"
 VIDEO_BUFSIZE="${VIDEO_BUFSIZE:-5000k}"
 AUDIO_BITRATE="${AUDIO_BITRATE:-128k}"
 X264_PRESET="${X264_PRESET:-veryfast}"
+X264_CRF="${X264_CRF:-28}"
+X264_THREADS="${X264_THREADS:-0}"
+GOP_SECONDS="${GOP_SECONDS:-4}"
 ENCODER="${ENCODER:-x264}"
 PAGE_LOAD_WAIT="${PAGE_LOAD_WAIT:-6}"
 SSE_URL="${SSE_URL:-https://joinmymusic.com/api/events}"
@@ -109,16 +112,29 @@ else
   if [[ "$ENCODER" == "vaapi" ]]; then
     echo "[entrypoint] ENCODER=vaapi requested but /dev/dri/renderD128 is missing or unusable -- falling back to libx264" >&2
   fi
-  echo "[entrypoint] Encoding with libx264 (preset=${X264_PRESET}, tune=zerolatency)"
-  ENCODE_ARGS=(-c:v libx264 -preset "${X264_PRESET}" -tune zerolatency -pix_fmt yuv420p -profile:v main -level 4.0 -b:v "${VIDEO_BITRATE}" -maxrate "${VIDEO_BITRATE}" -bufsize "${VIDEO_BUFSIZE}")
+  echo "[entrypoint] Encoding with libx264 (preset=${X264_PRESET}, crf=${X264_CRF}, capped at ${VIDEO_BITRATE})"
+  # Capped-CRF instead of hard CBR: the encoder only spends bits (and RDO
+  # effort) up to what each frame actually needs for that quality target,
+  # with maxrate/bufsize as a hard ceiling so it never exceeds the link
+  # budget. Downstream is an HLS relay, which doesn't care about strict CBR
+  # the way some live-broadcast ingest specs do, so this is a free win here.
+  ENCODE_ARGS=(-c:v libx264 -preset "${X264_PRESET}" -tune zerolatency -pix_fmt yuv420p -profile:v main -level 4.0 -crf "${X264_CRF}" -maxrate "${VIDEO_BITRATE}" -bufsize "${VIDEO_BUFSIZE}" -threads "${X264_THREADS}")
 fi
 
 start_ffmpeg() {
+  # Keyframe interval = GOP_SECONDS: fewer, cheaper keyframes than a typical
+  # 2s broadcast GOP compresses noticeably better, and since sc_threshold=0
+  # disables scene-cut keyframes, this is also exactly the HLS segment
+  # boundary interval on the relay side -- keep GOP_SECONDS matched to
+  # whatever segment length the RTMP/HLS server is configured with so each
+  # segment starts cleanly on a keyframe instead of the muxer padding it out
+  # to the next one.
+  local gop=$((FPS * GOP_SECONDS))
   ffmpeg -hide_banner -loglevel warning -y \
     "${VIDEO_ARGS[@]}" \
     "${AUDIO_ARGS[@]}" \
     "${ENCODE_ARGS[@]}" \
-    -g $((FPS * 2)) -keyint_min "${FPS}" -sc_threshold 0 -r "${FPS}" \
+    -g "$gop" -keyint_min "$gop" -sc_threshold 0 -r "${FPS}" \
     -c:a aac -b:a "${AUDIO_BITRATE}" -ar 44100 -ac 2 \
     -f flv "${RTMP_URL}" &
   FFMPEG_PID=$!

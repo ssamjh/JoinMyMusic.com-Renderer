@@ -10,11 +10,18 @@ services:
       PAGE_URL: https://joinmymusic.com/?display
       WIDTH: 1024
       HEIGHT: 576
-      FPS: 30
+      FPS: 20
       VIDEO_BITRATE: 400k
       VIDEO_BUFSIZE: 800k
       AUDIO_BITRATE: 128k
-      X264_PRESET: fast
+      X264_PRESET: faster
+      X264_CRF: 28
+      X264_THREADS: 0
+      # Matches the RTMP server's `hls_fragment 2;` -- nginx-rtmp cuts a new
+      # HLS segment at the next keyframe after that interval, so this must
+      # equal it exactly or segments will run long (padded to the next
+      # keyframe) instead of a clean 2s each.
+      GOP_SECONDS: 2
       PAGE_LOAD_WAIT: 6
       SSE_URL: https://joinmymusic.com/api/events
       IDLE_TIMEOUT: 300
