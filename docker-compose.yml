@@ -1,0 +1,27 @@
+services:
+  renderer:
+    build: .
+    restart: unless-stopped
+    environment:
+      # Address of your local RTMP server as reachable from this container
+      # (default bridge network) -- a LAN/host IP, not 127.0.0.1.
+      RTMP_URL: rtmp://192.168.1.10:1935/live/stream
+      ENCODER: vaapi
+      PAGE_URL: https://joinmymusic.com/?display
+      WIDTH: 1280
+      HEIGHT: 720
+      FPS: 30
+      VIDEO_BITRATE: 2500k
+      VIDEO_BUFSIZE: 5000k
+      AUDIO_BITRATE: 128k
+      X264_PRESET: veryfast
+      PAGE_LOAD_WAIT: 6
+      SSE_URL: https://joinmymusic.com/api/events
+      IDLE_TIMEOUT: 300
+    devices:
+      - /dev/dri/renderD128:/dev/dri/renderD128
+    group_add:
+      # GID of the host's "render" group, so the container's non-root user
+      # can access /dev/dri/renderD128. Check with:
+      #   stat -c '%g' /dev/dri/renderD128
+      - "109"
