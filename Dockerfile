@@ -6,9 +6,9 @@ ENV DEBIAN_FRONTEND=noninteractive \
     WIDTH=1280 \
     HEIGHT=720 \
     FPS=30 \
-    VIDEO_BITRATE=2500k \
-    VIDEO_BUFSIZE=5000k \
-    AUDIO_BITRATE=128k \
+    VIDEO_BITRATE=400k \
+    VIDEO_BUFSIZE=800k \
+    AUDIO_BITRATE=96k \
     X264_PRESET=veryfast \
     ENCODER=x264 \
     PAGE_LOAD_WAIT=6 \
@@ -40,6 +40,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 RUN useradd -m -s /bin/bash renderer
+
+# Xvfb (running as the non-root "renderer" user below) can't create this
+# itself, and warns loudly on every start if it's missing.
+RUN mkdir -p /tmp/.X11-unix && chmod 1777 /tmp/.X11-unix
 
 COPY entrypoint.sh /entrypoint.sh
 RUN chmod +x /entrypoint.sh && chown renderer:renderer /entrypoint.sh

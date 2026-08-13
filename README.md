@@ -55,31 +55,36 @@ All of these are set directly in the `environment:` block of `docker-compose.yml
 | `WIDTH`         | `1280`                                   | Capture width                                 |
 | `HEIGHT`        | `720`                                    | Capture height                                |
 | `FPS`           | `30`                                     | Capture/encode framerate                      |
-| `VIDEO_BITRATE` | `2500k`                                  | Video bitrate (also used as maxrate)          |
-| `VIDEO_BUFSIZE` | `5000k`                                  | x264 rate-control buffer size                 |
-| `AUDIO_BITRATE` | `128k`                                   | AAC audio bitrate                             |
+| `VIDEO_BITRATE` | `400k`                                   | Video bitrate (also used as maxrate)          |
+| `VIDEO_BUFSIZE` | `800k`                                   | x264 rate-control buffer size                 |
+| `AUDIO_BITRATE` | `96k`                                    | AAC audio bitrate                             |
 | `X264_PRESET`   | `veryfast`                               | libx264 preset (only used when `ENCODER=x264`)|
-| `ENCODER`       | `vaapi`                                  | `vaapi` (hardware) or `x264` (software)       |
+| `ENCODER`       | `x264`                                   | `x264` (software) or `vaapi` (hardware)       |
 | `PAGE_LOAD_WAIT`| `6`                                      | Seconds to wait for the page to load/render   |
 | `SSE_URL`       | `https://joinmymusic.com/api/events`     | SSE stream polled for playback state          |
 | `IDLE_TIMEOUT`  | `300`                                    | Seconds of continuous "nothing playing" before pausing render + stream |
 
-## Hardware-accelerated encoding (Intel HD Graphics)
+## Hardware-accelerated encoding (Intel HD Graphics, optional)
 
-`docker-compose.yml` passes through `/dev/dri/renderD128` and defaults `ENCODER=vaapi`, so
-ffmpeg's video encode runs on the Intel GPU instead of the CPU.
+By default the container needs no GPU at all -- `ENCODER: x264` (software) works on any host.
 
-The container's non-root user needs to be in the host's `render` group to access that device
-node. Find the group's GID on the host:
+On a host with Intel HD Graphics, uncomment the `devices:`/`group_add:` block in
+`docker-compose.yml` and set `ENCODER: vaapi` to offload ffmpeg's video encode to the GPU:
 
-```sh
-stat -c '%g' /dev/dri/renderD128
-```
+1. Find the host's `render` group GID:
 
-...and put that number in the `group_add:` entry in `docker-compose.yml` (defaults to `109`,
-the common Debian/Ubuntu GID, but check your host).
+   ```sh
+   stat -c '%g' /dev/dri/renderD128
+   ```
 
-To fall back to software encoding instead, set `ENCODER: x264` in `docker-compose.yml`.
+2. Put that number in the `group_add:` entry (the container's non-root user needs to be in that
+   group to access the device node; `109` is a common default, but check your host).
+
+`entrypoint.sh` verifies at startup that `/dev/dri/renderD128` exists *and* actually produces a
+working VAAPI display (via `vainfo`) before using it -- if the device is missing, not passed
+through, or the driver doesn't work on that hardware, it logs a warning and falls back to
+`libx264` automatically rather than crashing. So it's safe to leave `ENCODER: vaapi` set even on
+a host where VAAPI turns out not to work.
 
 Note: Chromium's rendering always uses software SwiftShader regardless of `ENCODER` — VAAPI
 only accelerates the ffmpeg video encode step.

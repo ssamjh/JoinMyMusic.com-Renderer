@@ -6,22 +6,26 @@ services:
       # Address of your local RTMP server as reachable from this container
       # (default bridge network) -- a LAN/host IP, not 127.0.0.1.
       RTMP_URL: rtmp://192.168.1.10:1935/live/stream
-      ENCODER: vaapi
+      ENCODER: x264
       PAGE_URL: https://joinmymusic.com/?display
-      WIDTH: 1280
-      HEIGHT: 720
+      WIDTH: 1024
+      HEIGHT: 576
       FPS: 30
-      VIDEO_BITRATE: 2500k
-      VIDEO_BUFSIZE: 5000k
+      VIDEO_BITRATE: 400k
+      VIDEO_BUFSIZE: 800k
       AUDIO_BITRATE: 128k
-      X264_PRESET: veryfast
+      X264_PRESET: fast
       PAGE_LOAD_WAIT: 6
       SSE_URL: https://joinmymusic.com/api/events
       IDLE_TIMEOUT: 300
-    devices:
-      - /dev/dri/renderD128:/dev/dri/renderD128
-    group_add:
-      # GID of the host's "render" group, so the container's non-root user
-      # can access /dev/dri/renderD128. Check with:
-      #   stat -c '%g' /dev/dri/renderD128
-      - "109"
+    # On a host with Intel HD Graphics, uncomment this block, set ENCODER
+    # above to "vaapi", and put the host's "render" group GID below (check
+    # with: stat -c '%g' /dev/dri/renderD128) to offload ffmpeg's video
+    # encode to the GPU. entrypoint.sh checks the device actually works at
+    # startup and falls back to libx264 on its own if it doesn't, so this
+    # is only needed to opt in -- it's never required for the container to
+    # run.
+    # devices:
+    #   - /dev/dri/renderD128:/dev/dri/renderD128
+    # group_add:
+    #   - "109"

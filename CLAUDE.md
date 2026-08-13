@@ -43,10 +43,15 @@ pipeline, in start order:
    Chromium itself — VAAPI is only used for ffmpeg's encode step) and several
    `--disable-*backgrounding*` flags so the page's animation isn't throttled for being
    "occluded" in a virtual display.
-4. **ffmpeg** — captures `x11grab` video + the pulse monitor audio, encodes with either
-   `libx264` (software, `veryfast`+`zerolatency`) or `h264_vaapi` (hardware, via
-   `/dev/dri/renderD128`) depending on `$ENCODER`, and pushes FLV to `$RTMP_URL`. Started/stopped
-   by `start_ffmpeg`/`stop_stream`/`start_stream`, not run once at the end of the script.
+4. **ffmpeg** — captures `x11grab` video + the pulse monitor audio and pushes FLV to `$RTMP_URL`.
+   Started/stopped by `start_ffmpeg`/`stop_stream`/`start_stream`, not run once at the end of the
+   script. Encoder choice is `libx264` (software, `veryfast`+`zerolatency`) by default, or
+   `h264_vaapi` (`/dev/dri/renderD128`) when `$ENCODER=vaapi` *and* `vaapi_usable()` confirms at
+   startup (device exists + `vainfo` succeeds against it) that VAAPI actually works on this host
+   — otherwise it logs a warning and silently uses libx264. This means the same image/compose
+   file works unmodified on hosts with no GPU, hosts where `/dev/dri/renderD128` exists but isn't
+   functional VAAPI, and hosts with a working Intel iGPU — `docker-compose.yml`'s device
+   passthrough is commented out by default and is opt-in, not required.
 
 ### Idle detection (the part most likely to need changes)
 

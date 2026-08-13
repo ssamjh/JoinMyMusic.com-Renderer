@@ -98,16 +98,20 @@ fi
 VIDEO_ARGS=(-thread_queue_size 1024 -f x11grab -video_size "${WIDTH}x${HEIGHT}" -framerate "${FPS}" -draw_mouse 0 -i "${DISPLAY}")
 AUDIO_ARGS=(-thread_queue_size 1024 -f pulse -i virtual_speaker.monitor)
 
-case "$ENCODER" in
-  vaapi)
-    echo "[entrypoint] Encoding with VAAPI hardware h264 (requires --device /dev/dri passed to the container)"
-    ENCODE_ARGS=(-vaapi_device /dev/dri/renderD128 -vf "format=nv12,hwupload" -c:v h264_vaapi -b:v "${VIDEO_BITRATE}" -maxrate "${VIDEO_BITRATE}")
-    ;;
-  *)
-    echo "[entrypoint] Encoding with libx264 (preset=${X264_PRESET}, tune=zerolatency)"
-    ENCODE_ARGS=(-c:v libx264 -preset "${X264_PRESET}" -tune zerolatency -pix_fmt yuv420p -profile:v main -level 4.0 -b:v "${VIDEO_BITRATE}" -maxrate "${VIDEO_BITRATE}" -bufsize "${VIDEO_BUFSIZE}")
-    ;;
-esac
+vaapi_usable() {
+  [[ -e /dev/dri/renderD128 ]] && vainfo --display drm --device /dev/dri/renderD128 >/dev/null 2>&1
+}
+
+if [[ "$ENCODER" == "vaapi" ]] && vaapi_usable; then
+  echo "[entrypoint] Encoding with VAAPI hardware h264 (/dev/dri/renderD128)"
+  ENCODE_ARGS=(-vaapi_device /dev/dri/renderD128 -vf "format=nv12,hwupload" -c:v h264_vaapi -b:v "${VIDEO_BITRATE}" -maxrate "${VIDEO_BITRATE}")
+else
+  if [[ "$ENCODER" == "vaapi" ]]; then
+    echo "[entrypoint] ENCODER=vaapi requested but /dev/dri/renderD128 is missing or unusable -- falling back to libx264" >&2
+  fi
+  echo "[entrypoint] Encoding with libx264 (preset=${X264_PRESET}, tune=zerolatency)"
+  ENCODE_ARGS=(-c:v libx264 -preset "${X264_PRESET}" -tune zerolatency -pix_fmt yuv420p -profile:v main -level 4.0 -b:v "${VIDEO_BITRATE}" -maxrate "${VIDEO_BITRATE}" -bufsize "${VIDEO_BUFSIZE}")
+fi
 
 start_ffmpeg() {
   ffmpeg -hide_banner -loglevel warning -y \
