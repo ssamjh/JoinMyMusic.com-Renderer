@@ -84,6 +84,14 @@ setsid chromium \
   --disable-sync \
   --autoplay-policy=no-user-gesture-required \
   --force-color-profile=srgb \
+  --disable-breakpad \
+  --disable-crash-reporter \
+  --disable-domain-reliability \
+  --disable-client-side-phishing-detection \
+  --disable-component-update \
+  --disable-back-forward-cache \
+  --no-pings \
+  --metrics-recording-only \
   --user-data-dir="${HOME}/.chromium-profile" \
   "${PAGE_URL}" \
   >/tmp/chromium.log 2>&1 &
