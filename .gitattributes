@@ -1,2 +1,6 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+
+# Shell scripts must always use LF, even on Windows checkouts, or the
+# shebang breaks when Docker COPYs the file into the Linux image.
+*.sh text eol=lf
