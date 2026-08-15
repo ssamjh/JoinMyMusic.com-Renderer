@@ -13,6 +13,7 @@ AUDIO_BITRATE="${AUDIO_BITRATE:-128k}"
 X264_PRESET="${X264_PRESET:-veryfast}"
 X264_CRF="${X264_CRF:-28}"
 X264_THREADS="${X264_THREADS:-0}"
+X264_SLICED_THREADS="${X264_SLICED_THREADS:-0}"
 GOP_SECONDS="${GOP_SECONDS:-4}"
 ENCODER="${ENCODER:-x264}"
 PAGE_LOAD_WAIT="${PAGE_LOAD_WAIT:-6}"
@@ -126,7 +127,17 @@ else
   # with maxrate/bufsize as a hard ceiling so it never exceeds the link
   # budget. Downstream is an HLS relay, which doesn't care about strict CBR
   # the way some live-broadcast ingest specs do, so this is a free win here.
-  ENCODE_ARGS=(-c:v libx264 -preset "${X264_PRESET}" -tune zerolatency -pix_fmt yuv420p -profile:v main -level 4.0 -crf "${X264_CRF}" -maxrate "${VIDEO_BITRATE}" -bufsize "${VIDEO_BUFSIZE}" -threads "${X264_THREADS}")
+  #
+  # sliced-threads=0 undoes what -tune zerolatency turns on implicitly. With
+  # sliced threading, x264 splits every picture into one slice per thread, so
+  # each keyframe goes out as SPS PPS IDR IDR... -- valid H.264, and ffmpeg/VLC
+  # reassemble it fine, but players that treat one slice NAL as one whole
+  # picture (AVPro in VRChat, over rtspt://) decode only the first slice and
+  # render the rest of the frame grey. On P-frames the stale half carries over
+  # from the reference frame and it's invisible; on an IDR there's no reference,
+  # so it shows up as a grey flash once per GOP. x264-params is applied after
+  # the tune, so this wins. Costs ~1 frame of latency (frame threading instead).
+  ENCODE_ARGS=(-c:v libx264 -preset "${X264_PRESET}" -tune zerolatency -x264-params "sliced-threads=${X264_SLICED_THREADS}" -pix_fmt yuv420p -profile:v main -level 4.0 -crf "${X264_CRF}" -maxrate "${VIDEO_BITRATE}" -bufsize "${VIDEO_BUFSIZE}" -threads "${X264_THREADS}")
 fi
 
 start_ffmpeg() {

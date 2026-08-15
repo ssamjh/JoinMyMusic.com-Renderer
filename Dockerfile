@@ -12,6 +12,7 @@ ENV DEBIAN_FRONTEND=noninteractive \
     X264_PRESET=veryfast \
     X264_CRF=28 \
     X264_THREADS=0 \
+    X264_SLICED_THREADS=0 \
     GOP_SECONDS=4 \
     ENCODER=x264 \
     PAGE_LOAD_WAIT=6 \

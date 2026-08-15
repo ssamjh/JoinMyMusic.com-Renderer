@@ -61,6 +61,7 @@ All of these are set directly in the `environment:` block of `docker-compose.yml
 | `X264_PRESET`   | `veryfast`                               | libx264 preset (only used when `ENCODER=x264`)|
 | `X264_CRF`      | `28`                                     | libx264 quality target (lower = better quality/more bits, higher = worse/fewer); ignored when `ENCODER=vaapi` |
 | `X264_THREADS`  | `0`                                      | libx264 encoder thread count, `0` = auto; lower it (e.g. `2`) if it's contending with Chromium's rendering threads for CPU |
+| `X264_SLICED_THREADS` | `0`                                | `0` = one slice per picture (compatible with strict decoders); `1` restores x264's sliced threading, which `-tune zerolatency` would enable on its own |
 | `GOP_SECONDS`   | `4`                                      | Keyframe interval in seconds; match your RTMP/HLS server's segment length |
 | `ENCODER`       | `x264`                                   | `x264` (software) or `vaapi` (hardware)       |
 | `PAGE_LOAD_WAIT`| `6`                                      | Seconds to wait for the page to load/render   |
@@ -86,6 +87,13 @@ YouTube), a few things are tuned for that specifically:
 - **`X264_THREADS` (default `0` = auto)** — x264's own threads compete with Chromium's
   SwiftShader/compositor threads for CPU on the same host. If you're seeing contention on a
   small/shared machine, capping this (e.g. `2`) can help; leave it on auto otherwise.
+- **`X264_SLICED_THREADS` (default `0`)** — leave this alone unless you know you want the old
+  behaviour. `-tune zerolatency` implicitly turns on x264's sliced threading, which splits every
+  picture into one slice per thread. That's valid H.264 and ffmpeg/VLC handle it, but a player
+  that treats each slice NAL as a whole picture decodes only the first slice of each frame — on a
+  keyframe there's no reference frame to fill in the rest, so it flashes grey once per GOP (seen
+  in VRChat/AVPro over `rtspt://`). `0` forces one slice per picture, costing about one frame of
+  encoder latency as x264 falls back to frame threading.
 - **`X264_PRESET`** is the main quality-vs-CPU lever: `veryfast`/`superfast` use less CPU for a
   given bitrate/quality than `fast`/`medium`, at the cost of compression efficiency (needing more
   bits for the same quality). If CPU is the bottleneck, go faster; if bandwidth is, go slower.

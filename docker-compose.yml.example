@@ -17,6 +17,11 @@ services:
       X264_PRESET: faster
       X264_CRF: 28
       X264_THREADS: 0
+      # 0 = one slice per picture. -tune zerolatency would otherwise slice each
+      # frame once per thread, which players that decode a slice NAL as a whole
+      # picture render half-grey on every keyframe. Set to 1 only to restore
+      # x264's sliced threading.
+      X264_SLICED_THREADS: 0
       # Matches the RTMP server's `hls_fragment 2;` -- nginx-rtmp cuts a new
       # HLS segment at the next keyframe after that interval, so this must
       # equal it exactly or segments will run long (padded to the next

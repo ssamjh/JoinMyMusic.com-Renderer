@@ -61,6 +61,14 @@ pipeline, in start order:
    matched to the downstream HLS server's segment length, or segments won't start cleanly on a
    keyframe.
 
+   `-x264-params sliced-threads=${X264_SLICED_THREADS}` (default `0`) must stay *after*
+   `-tune zerolatency`, which implicitly enables sliced threading — ffmpeg applies
+   `x264-params` after the tune, so this is what overrides it. With sliced threading on, x264
+   emits one slice NAL per thread per picture (a keyframe goes out as `SPS PPS IDR IDR`);
+   that's legal H.264, but players that decode one slice NAL as one whole picture only render
+   the first slice, which on a keyframe (no reference frame to inherit the rest from) shows as
+   a grey flash once per GOP. Don't drop this flag, and don't reorder it before the tune.
+
 ### Idle detection (the part most likely to need changes)
 
 The tail of `entrypoint.sh` is a single foreground loop that both watches for playback state and
