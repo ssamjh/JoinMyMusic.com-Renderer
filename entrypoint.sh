@@ -20,6 +20,13 @@ PAGE_LOAD_WAIT="${PAGE_LOAD_WAIT:-6}"
 SSE_URL="${SSE_URL:-https://joinmymusic.com/api/events}"
 IDLE_TIMEOUT="${IDLE_TIMEOUT:-300}"
 
+# A Chromium segfault otherwise drops a core dump the size of its address
+# space (an 18G sparse core.<pid> was once left in /home/renderer, filling the
+# host disk via the container's writable layer). The host's core_pattern isn't
+# ours to change, so refuse cores here instead -- this is inherited by Chromium
+# and every other child of this script.
+ulimit -c 0 || echo "[entrypoint] WARNING: could not disable core dumps" >&2
+
 export DISPLAY=":99"
 export XDG_RUNTIME_DIR="/tmp/runtime-renderer"
 mkdir -p "$XDG_RUNTIME_DIR"

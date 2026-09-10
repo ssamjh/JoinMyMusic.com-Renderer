@@ -2,6 +2,11 @@ services:
   renderer:
     build: .
     restart: unless-stopped
+    # Hard limit of 0, so a Chromium segfault can never write a core dump the
+    # size of its address space into the container's writable layer (see
+    # entrypoint.sh, which also drops the soft limit).
+    ulimits:
+      core: 0
     environment:
       # Address of your local RTMP server as reachable from this container
       # (default bridge network) -- a LAN/host IP, not 127.0.0.1.
